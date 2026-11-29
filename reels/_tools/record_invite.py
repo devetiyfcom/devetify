@@ -1,4 +1,4 @@
-import sys, asyncio, pathlib, shutil, subprocess, time
+import sys, os, re, asyncio, pathlib, shutil, subprocess, time
 from playwright.async_api import async_playwright
 
 # usage: record_invite.py <index.html> <out.mp4> [n_sections]
@@ -49,8 +49,19 @@ async def open_page(b, rec_dir=None):
     kw = dict(viewport={"width": W, "height": H}, is_mobile=True, has_touch=True)
     if rec_dir: kw.update(record_video_dir=str(rec_dir), record_video_size={"width": W, "height": H})
     ctx = await b.new_context(**kw)
+    if os.environ.get("DV_KEEP"):   # sections allowed to stay sharp, e.g. DV_KEEP='#mekan'
+        await ctx.add_init_script("window.DV_KEEP=" + repr(os.environ["DV_KEEP"]) + ";")
     await ctx.add_init_script(BLUR_JS)
     return ctx
+
+def find_music():
+    # the invitation's own music: DV_AUDIO=path, DV_AUDIO=none to mute, else the mp3 the page's <audio> uses
+    m = os.environ.get("DV_AUDIO")
+    if m: return "" if m == "none" else m
+    for ref in re.findall(r'["\']([^"\']+\.(?:mp3|m4a|ogg))["\']', src.read_text(errors="ignore")):
+        f = (src.parent / ref).resolve()
+        if f.is_file(): return str(f)
+    return ""
 
 async def tap_open(pg):
     await pg.mouse.click(W / 2, H / 2)
@@ -103,9 +114,12 @@ async def main():
     webm = next((work / "v").glob("*.webm"))
     a0 = max(t_tap - 0.4, 0); dur = min(t_end - a0, 15.0)
     wm = "drawtext=text='@devetify':font='Cormorant Garamond':fontsize=46:fontcolor=white@0.55:shadowcolor=black@0.35:shadowx=2:shadowy=2:x=(w-text_w)/2:y=h-150"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a0:.2f}", "-t", f"{dur:.2f}", "-i", str(webm),
-                    "-vf", f"scale=1080:1920:flags=lanczos,fps=30,setsar=1,{wm}", "-c:v", "libx264", "-preset", "veryfast",
-                    "-crf", "20", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", str(out)], check=True)
+    music = find_music()
+    au = (["-i", music, "-map", "0:v", "-map", "1:a", "-af", f"atrim=0:{dur:.2f},afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
+           "-c:a", "aac", "-b:a", "160k", "-shortest"] if music else ["-an"])
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a0:.2f}", "-t", f"{dur:.2f}", "-i", str(webm), *au[:2],
+                    "-vf", f"scale=1080:1920:flags=lanczos,fps=30,setsar=1,{wm}", *au[2:], "-c:v", "libx264", "-preset", "veryfast",
+                    "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
     shutil.rmtree(work, ignore_errors=True)
     print(f"sections={chosen}")
 
