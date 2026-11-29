@@ -14,8 +14,13 @@ out = pathlib.Path(sys.argv[2]).resolve()
 n_keep = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 W, H = 540, 960
 INTRO = 3.0          # seconds after the tap for the opening animation
-HOLD = 1.8           # pause on each section
-SCROLL_MS = 900      # smooth scroll duration between sections
+HOLD = 1.3           # pause on each section (short clip = watched to the end, ~8 s total)
+SCROLL_MS = 600      # smooth scroll duration between sections
+# DV_HOOK: text shown on top for the first ~2.5 s so the first second already says what this is
+# ("|" = new line). Default is a generic hook; put the couple's names in it when possible.
+HOOK = os.environ.get("DV_HOOK", "Qonaqlarınız dəvətnaməni|telefonda belə açacaq")
+HOOK_FONT = next((f for f in ["/usr/share/fonts/opentype/inter/Inter-Bold.otf",
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"] if os.path.exists(f)), "")
 
 FIND_SECTIONS = """() => {
   const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
@@ -63,9 +68,10 @@ def find_music():
         if f.is_file(): return str(f)
     return ""
 
-async def tap_open(pg):
+async def tap_open(pg, mark=None):
     await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(1500)
+    if mark: mark()                      # clip starts here: no static cover frames at the start
     await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(int(INTRO * 1000))
 
@@ -97,8 +103,9 @@ async def main():
         t0 = time.monotonic()
         pg = await ctx.new_page()
         await pg.goto(src.as_uri(), wait_until="load"); await pg.wait_for_timeout(1500)
-        t_tap = time.monotonic() - t0
-        await tap_open(pg)
+        t_mark = []
+        await tap_open(pg, lambda: t_mark.append(time.monotonic() - t0))
+        t_tap = t_mark[0]
         await pg.evaluate(FIND_SECTIONS)
         if chosen:
             for k, i in enumerate(chosen):
@@ -112,8 +119,14 @@ async def main():
         t_end = time.monotonic() - t0
         await ctx.close(); await b.close()
     webm = next((work / "v").glob("*.webm"))
-    a0 = max(t_tap - 0.4, 0); dur = min(t_end - a0, 15.0)
+    a0 = max(t_tap - 0.1, 0); dur = min(t_end - a0, 15.0)
     wm = "drawtext=text='@devetify':font='Cormorant Garamond':fontsize=46:fontcolor=white@0.55:shadowcolor=black@0.35:shadowx=2:shadowy=2:x=(w-text_w)/2:y=h-150"
+    if HOOK:
+        alpha = "if(lt(t,2.2),1,max(0,1-(t-2.2)/0.4))"
+        for k, line in enumerate(HOOK.split("|")):
+            tf = work / f"hook{k}.txt"; tf.write_text(line)
+            wm += (f",drawtext=textfile='{tf}':fontfile='{HOOK_FONT}':fontsize=58:fontcolor=white:alpha='{alpha}'"
+                   f":box=1:boxcolor=black@0.6:boxborderw=20:x=(w-text_w)/2:y={230 + k*100}")
     music = find_music()
     au = (["-i", music, "-map", "0:v", "-map", "1:a", "-af", f"atrim=0:{dur:.2f},afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
            "-c:a", "aac", "-b:a", "160k", "-shortest"] if music else ["-an"])
@@ -121,6 +134,6 @@ async def main():
                     "-vf", f"scale=1080:1920:flags=lanczos,fps=30,setsar=1,{wm}", *au[2:], "-c:v", "libx264", "-preset", "veryfast",
                     "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
     shutil.rmtree(work, ignore_errors=True)
-    print(f"sections={chosen}")
+    print(f"duration={dur:.1f}s sections={chosen}")
 
 asyncio.run(main())
