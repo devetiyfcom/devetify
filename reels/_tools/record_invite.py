@@ -82,9 +82,11 @@ def find_music():
     return ""
 
 async def tap_open(pg, mark=None):
+    # DV_FROM_TAP=1: start the clip right at the first tap so the whole envelope opening is shown
+    if mark and os.environ.get("DV_FROM_TAP"): mark()
     await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(1500)
-    if mark: mark()                      # clip starts here: no static cover frames at the start
+    if mark and not os.environ.get("DV_FROM_TAP"): mark()                      # clip starts here: no static cover frames at the start
     await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(int(INTRO * 1000))
 
