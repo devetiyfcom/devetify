@@ -13,7 +13,9 @@ src = pathlib.Path(sys.argv[1]).resolve()
 out = pathlib.Path(sys.argv[2]).resolve()
 n_keep = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 W, H = 540, 960
-INTRO = 3.0          # seconds after the tap for the opening animation
+INTRO = float(os.environ.get("DV_INTRO", 3.0))   # seconds after the tap for the opening animation
+# DV_SPEED: speed up the page timeline (CSS animations + timers) for invitations with a long intro, e.g. 1.6
+SPEED = float(os.environ.get("DV_SPEED", 1.0))
 HOLD = 1.3           # pause on each section (short clip = watched to the end, ~8 s total)
 SCROLL_MS = 600      # smooth scroll duration between sections
 # DV_HOOK: text shown on top for the first ~2.5 s so the first second already says what this is
@@ -57,7 +59,18 @@ async def open_page(b, rec_dir=None):
     if os.environ.get("DV_KEEP"):   # sections allowed to stay sharp, e.g. DV_KEEP='#mekan'
         await ctx.add_init_script("window.DV_KEEP=" + repr(os.environ["DV_KEEP"]) + ";")
     await ctx.add_init_script(BLUR_JS)
+    if SPEED != 1.0:
+        await ctx.add_init_script(f"""(() => {{ const k = {SPEED}, st = window.setTimeout, si = window.setInterval;
+          window.setTimeout = (f, d, ...a) => st(f, (d || 0) / k, ...a);
+          window.setInterval = (f, d, ...a) => si(f, (d || 0) / k, ...a); }})();""")
     return ctx
+
+async def new_page(ctx):
+    pg = await ctx.new_page()
+    if SPEED != 1.0:
+        cdp = await ctx.new_cdp_session(pg)
+        await cdp.send("Animation.enable"); await cdp.send("Animation.setPlaybackRate", {"playbackRate": SPEED})
+    return pg
 
 def find_music():
     # the invitation's own music: DV_AUDIO=path, DV_AUDIO=none to mute, else the mp3 the page's <audio> uses
@@ -82,7 +95,7 @@ async def main():
         b = await p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
         # pass 1: find and rank sections
         ctx = await open_page(b)
-        pg = await ctx.new_page()
+        pg = await new_page(ctx)
         await pg.goto(src.as_uri(), wait_until="load"); await pg.wait_for_timeout(1200)
         await tap_open(pg)
         n = await pg.evaluate(FIND_SECTIONS)
@@ -101,7 +114,7 @@ async def main():
         # pass 2: record the real experience
         ctx = await open_page(b, work / "v")
         t0 = time.monotonic()
-        pg = await ctx.new_page()
+        pg = await new_page(ctx)
         await pg.goto(src.as_uri(), wait_until="load"); await pg.wait_for_timeout(1500)
         t_mark = []
         await tap_open(pg, lambda: t_mark.append(time.monotonic() - t0))
