@@ -58,6 +58,8 @@ async def open_page(b, rec_dir=None):
     ctx = await b.new_context(**kw)
     if os.environ.get("DV_KEEP"):   # sections allowed to stay sharp, e.g. DV_KEEP='#mekan'
         await ctx.add_init_script("window.DV_KEEP=" + repr(os.environ["DV_KEEP"]) + ";")
+    if os.environ.get("DV_SHOW"):   # elements to keep sharp despite the blur rules, e.g. DV_SHOW='#dateBig,.cd'
+        await ctx.add_init_script("window.DV_SHOW=" + repr(os.environ["DV_SHOW"]) + ";")
     await ctx.add_init_script(BLUR_JS)
     if SPEED != 1.0:
         await ctx.add_init_script(f"""(() => {{ const k = {SPEED}, st = window.setTimeout, si = window.setInterval;

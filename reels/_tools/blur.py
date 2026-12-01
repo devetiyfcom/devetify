@@ -52,6 +52,9 @@ BLUR_JS = r"""
       if (pats.slice(0, 5).some(p => p.test(t))) return;
       e.style.removeProperty('filter');
     }));
+    // DV_SHOW: elements Fuad explicitly wants visible for this video (e.g. date + countdown) - always sharp
+    if (window.DV_SHOW) document.querySelectorAll(window.DV_SHOW).forEach(r =>
+      [r, ...r.querySelectorAll('*')].forEach(e => { e.dataset.dvBlur = 1; e.style.removeProperty('filter'); }));
   }
   const start = () => { scan(); new MutationObserver(scan).observe(document.body, {subtree:true, childList:true, characterData:true}); setInterval(scan, 300); };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
