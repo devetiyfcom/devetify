@@ -143,6 +143,23 @@ async def main():
             wm += (f",drawtext=textfile='{tf}':fontfile='{HOOK_FONT}':fontsize=58:fontcolor=white:alpha='{alpha}'"
                    f":box=1:boxcolor=black@0.6:boxborderw=20:x=(w-text_w)/2:y={230 + k*100}")
     music = find_music()
+    if os.environ.get("DV_PHONE"):        # "watched on a phone" mockup, see phone.py
+        import phone
+        phone.make_frame(work / "frame.png", status_dark=bool(os.environ.get("DV_STATUS") == "dark"))
+        phone.make_ring(work / "ring.png")
+        taps = [0.15] if os.environ.get("DV_FROM_TAP") else []
+        fg = phone.filter_graph(work, HOOK.split("|") if HOOK else [], HOOK_FONT, taps)
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a0:.2f}", "-t", f"{dur:.2f}", "-i", str(webm),
+               "-i", str(work / "frame.png"), "-loop", "1", "-t", f"{dur:.2f}", "-i", str(work / "ring.png")]
+        if music: cmd += ["-i", music]
+        cmd += ["-filter_complex", fg, "-map", "[vout]"]
+        cmd += (["-map", "3:a", "-af", f"atrim=0:{dur:.2f},afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
+                 "-c:a", "aac", "-b:a", "160k", "-shortest"] if music else ["-an"])
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", str(out)]
+        subprocess.run(cmd, check=True)
+        shutil.rmtree(work, ignore_errors=True)
+        print(f"duration={dur:.1f}s sections={chosen} phone=1")
+        return
     au = (["-i", music, "-map", "0:v", "-map", "1:a", "-af", f"atrim=0:{dur:.2f},afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
            "-c:a", "aac", "-b:a", "160k", "-shortest"] if music else ["-an"])
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a0:.2f}", "-t", f"{dur:.2f}", "-i", str(webm), *au[:2],
