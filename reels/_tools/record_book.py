@@ -133,11 +133,27 @@ async def main():
         await pg2.evaluate("play()")
         await ctx2.close(); await b.close()
     v1 = next((work / "v1").glob("*.webm")); v2 = next((work / "v2").glob("*.webm"))
-    a0 = max(t_tap - 0.4, 0); a_len = 0.4 + 1.5 + INTRO
+    a0 = max(t_tap - 0.1, 0); a_len = 0.1 + 1.5 + INTRO
     vf = "scale=1080:1920:flags=lanczos,fps=30,setsar=1"
     wm = "drawtext=text='@devetify':font='Cormorant Garamond':fontsize=46:fontcolor=white@0.55:shadowcolor=black@0.35:shadowx=2:shadowy=2:x=(w-text_w)/2:y=h-150"
     # the invitation's own music (DV_AUDIO=path, or the <audio> mp3 next to index.html)
     music = os.environ.get("DV_AUDIO") or ""
+    if not music:
+        import re
+        for ref in re.findall(r'["\']([^"\']+\.(?:mp3|m4a|ogg))["\']', src.read_text(errors="ignore")):
+            f = (src.parent / ref).resolve()
+            if f.is_file(): music = str(f); break
+    if music == "none": music = ""
+    # DV_HOOK: on-screen hook text for the first ~2.5 s ("|" = new line), same look as record_invite.py
+    hook = os.environ.get("DV_HOOK", "")
+    hfont = next((f for f in ["/usr/share/fonts/opentype/inter/Inter-Bold.otf",
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"] if os.path.exists(f)), "")
+    if hook:
+        alpha = "if(lt(t,2.2),1,max(0,1-(t-2.2)/0.4))"
+        for k, line in enumerate(hook.split("|")):
+            tf = work / f"hook{k}.txt"; tf.write_text(line)
+            wm += (f",drawtext=textfile='{tf}':fontfile='{hfont}':fontsize=58:fontcolor=white:alpha='{alpha}'"
+                   f":box=1:boxcolor=black@0.6:boxborderw=20:x=(w-text_w)/2:y={230 + k*100}")
     b_len = len(shots)*HOLD + (len(shots)-1)*FLIP - 0.3
     total = a_len + b_len
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
