@@ -16,7 +16,7 @@ W, H = 540, 960
 INTRO = float(os.environ.get("DV_INTRO", 3.0))   # seconds after the tap for the opening animation
 # DV_SPEED: speed up the page timeline (CSS animations + timers) for invitations with a long intro, e.g. 1.6
 SPEED = float(os.environ.get("DV_SPEED", 1.0))
-HOLD = 1.3           # pause on each section (short clip = watched to the end, ~8 s total)
+HOLD = float(os.environ.get("DV_HOLD", 1.3))   # pause on each section (short clip = watched to the end, ~8 s total)
 SCROLL_MS = 600      # smooth scroll duration between sections
 # DV_HOOK: text shown on top for the first ~2.5 s so the first second already says what this is
 # ("|" = new line). Default is a generic hook; put the couple's names in it when possible.
@@ -127,7 +127,7 @@ async def main():
         if chosen:
             for k, i in enumerate(chosen):
                 if k == 0 and i == 0:            # hero is already on screen after the intro
-                    await pg.wait_for_timeout(int(HOLD * 1000)); continue
+                    await pg.wait_for_timeout(int(float(os.environ.get("DV_HERO_HOLD", HOLD)) * 1000)); continue
                 await pg.evaluate(SCROLL_TO, [i, SCROLL_MS, H])
                 await pg.wait_for_timeout(int(HOLD * 1000))
         else:                                    # no <section> markup: gentle scroll
