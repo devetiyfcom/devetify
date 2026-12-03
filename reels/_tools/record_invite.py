@@ -114,6 +114,8 @@ async def main():
                 except Exception: pass
             keep = pick(shots, n_keep)
             chosen = [int(f.stem[1:]) for f in keep]
+        if os.environ.get("DV_SECTIONS"):   # manual pick, e.g. DV_SECTIONS=0,1,2 (keeps the names section)
+            chosen = [int(s) for s in os.environ["DV_SECTIONS"].split(",")]
         await ctx.close()
         # pass 2: record the real experience
         ctx = await open_page(b, work / "v")
