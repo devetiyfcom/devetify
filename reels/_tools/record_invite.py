@@ -157,6 +157,7 @@ async def main():
         else:                                    # no <section> markup: gentle scroll
             for _ in range(int(HOLD * 3 * 4)):
                 await pg.mouse.wheel(0, 40); await pg.wait_for_timeout(250)
+        await pg.wait_for_timeout(int(float(os.environ.get("DV_END_HOLD", 0)) * 1000))   # let the last section be seen
         t_end = time.monotonic() - t0
         await ctx.close(); await b.close()
     webm = next((work / "v").glob("*.webm"))
