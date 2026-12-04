@@ -21,6 +21,9 @@ SCROLL_MS = 600      # smooth scroll duration between sections
 # DV_HOOK: text shown on top for the first ~2.5 s so the first second already says what this is
 # ("|" = new line). Default is a generic hook; put the couple's names in it when possible.
 # DV_ACT: JS to run after scrolling to a section, e.g. DV_ACT='1=>document.querySelector("#x").click();;2=>...'
+# DV_NOTE: caption shown while a section is on screen, e.g. DV_NOTE='1=>Şəklə toxun|tarix açılır;;2=>...' ("|" = new line)
+NOTES = {int(k): v for k, v in (a.split("=>", 1) for a in os.environ.get("DV_NOTE", "").split(";;") if "=>" in a)}
+NOTE_Y = int(os.environ.get("DV_NOTE_Y", 300))
 ACTS = {int(k): v for k, v in (a.split("=>", 1) for a in os.environ.get("DV_ACT", "").split(";;") if "=>" in a)}
 HOOK = os.environ.get("DV_HOOK", "Qonaqlarınız dəvətnaməni|telefonda belə açacaq")
 HOOK_FONT = next((f for f in ["/usr/share/fonts/opentype/inter/Inter-Bold.otf",
@@ -140,14 +143,17 @@ async def main():
         await tap_open(pg, lambda: t_mark.append(time.monotonic() - t0))
         t_tap = t_mark[0]
         await pg.evaluate(FIND_SECTIONS)
+        note_t = []
         if chosen:
             for k, i in enumerate(chosen):
                 if k == 0 and i == 0:            # hero is already on screen after the intro
                     await pg.wait_for_timeout(int(float(os.environ.get("DV_HERO_HOLD", HOLD)) * 1000)); continue
+                ts = time.monotonic() - t0
                 await pg.evaluate(SCROLL_TO, [i, SCROLL_MS, H])
                 if i in ACTS:                    # DV_ACT: interact with this section like a guest would
                     await pg.wait_for_timeout(250); await pg.evaluate(ACTS[i])
                 await pg.wait_for_timeout(int(HOLD * 1000))
+                if i in NOTES: note_t.append((i, ts, time.monotonic() - t0))
         else:                                    # no <section> markup: gentle scroll
             for _ in range(int(HOLD * 3 * 4)):
                 await pg.mouse.wheel(0, 40); await pg.wait_for_timeout(250)
@@ -162,6 +168,13 @@ async def main():
             tf = work / f"hook{k}.txt"; tf.write_text(line)
             wm += (f",drawtext=textfile='{tf}':fontfile='{HOOK_FONT}':fontsize=58:fontcolor=white:alpha='{alpha}'"
                    f":box=1:boxcolor=black@0.6:boxborderw=20:x=(w-text_w)/2:y={230 + k*100}")
+    for i, ta, tb in note_t:
+        ta, tb = ta - a0 + 0.3, tb - a0
+        al = f"if(lt(t,{ta:.2f}),0,if(lt(t,{ta+0.25:.2f}),(t-{ta:.2f})/0.25,if(lt(t,{tb-0.2:.2f}),1,max(0,({tb:.2f}-t)/0.2))))"
+        for k, line in enumerate(NOTES[i].split("|")):
+            tf = work / f"note{i}_{k}.txt"; tf.write_text(line)
+            wm += (f",drawtext=textfile='{tf}':fontfile='{HOOK_FONT}':fontsize=52:fontcolor=white:alpha='{al}'"
+                   f":box=1:boxcolor=black@0.6:boxborderw=18:x=(w-text_w)/2:y={NOTE_Y + k*90}")
     music = find_music()
     if os.environ.get("DV_PHONE"):        # "watched on a phone" mockup, see phone.py
         import phone
