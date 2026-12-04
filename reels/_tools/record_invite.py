@@ -20,6 +20,8 @@ HOLD = float(os.environ.get("DV_HOLD", 1.3))   # pause on each section (short cl
 SCROLL_MS = 600      # smooth scroll duration between sections
 # DV_HOOK: text shown on top for the first ~2.5 s so the first second already says what this is
 # ("|" = new line). Default is a generic hook; put the couple's names in it when possible.
+# DV_ACT: JS to run after scrolling to a section, e.g. DV_ACT='1=>document.querySelector("#x").click();;2=>...'
+ACTS = {int(k): v for k, v in (a.split("=>", 1) for a in os.environ.get("DV_ACT", "").split(";;") if "=>" in a)}
 HOOK = os.environ.get("DV_HOOK", "Qonaqlarınız dəvətnaməni|telefonda belə açacaq")
 HOOK_FONT = next((f for f in ["/usr/share/fonts/opentype/inter/Inter-Bold.otf",
                   "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"] if os.path.exists(f)), "")
@@ -58,6 +60,12 @@ async def open_page(b, rec_dir=None):
     ctx = await b.new_context(**kw)
     if os.environ.get("DV_KEEP"):   # sections allowed to stay sharp, e.g. DV_KEEP='#mekan'
         await ctx.add_init_script("window.DV_KEEP=" + repr(os.environ["DV_KEEP"]) + ";")
+    # never write into a client's real database while recording: answer Supabase/REST calls locally
+    await ctx.route(re.compile(r".*/rest/v1/.*"), lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+    if os.environ.get("DV_NOW"):    # pretend "now" is this ISO time (e.g. a past event: live countdown, open vote)
+        await ctx.add_init_script("(() => { const off = Date.parse(" + repr(os.environ["DV_NOW"]) + ") - Date.now(), D = Date;"
+            " const N = function(...a) { return a.length ? new D(...a) : new D(D.now() + off); };"
+            " N.now = () => D.now() + off; N.parse = D.parse; N.UTC = D.UTC; N.prototype = D.prototype; window.Date = N; })();")
     if os.environ.get("DV_FORMS"):   # keep sections with forms/inputs selectable (e.g. a striking vote section)
         await ctx.add_init_script("window.DV_FORMS=1;")
     if os.environ.get("DV_SHOW"):   # elements to keep sharp despite the blur rules, e.g. DV_SHOW='#dateBig,.cd'
@@ -137,6 +145,8 @@ async def main():
                 if k == 0 and i == 0:            # hero is already on screen after the intro
                     await pg.wait_for_timeout(int(float(os.environ.get("DV_HERO_HOLD", HOLD)) * 1000)); continue
                 await pg.evaluate(SCROLL_TO, [i, SCROLL_MS, H])
+                if i in ACTS:                    # DV_ACT: interact with this section like a guest would
+                    await pg.wait_for_timeout(250); await pg.evaluate(ACTS[i])
                 await pg.wait_for_timeout(int(HOLD * 1000))
         else:                                    # no <section> markup: gentle scroll
             for _ in range(int(HOLD * 3 * 4)):
