@@ -30,7 +30,7 @@ FIND_SECTIONS = """() => {
   const rsvp = e => /rsvp|count|timer|anket|cavab/i.test((e.className||'') + ' ' + (e.id||'')) || e.querySelector('form,input,textarea,select');
   let secs = [...document.querySelectorAll('section')].filter(vis);
   secs = secs.filter(e => !secs.some(o => o !== e && o.contains(e)));
-  const nonR = secs.filter(e => !rsvp(e)); if (nonR.length >= 2) secs = nonR;
+  const nonR = secs.filter(e => !rsvp(e)); if (nonR.length >= 2 && !window.DV_FORMS) secs = nonR;
   secs.forEach((e, i) => e.dataset.dvSec = i);
   return secs.length; }"""
 
@@ -58,6 +58,8 @@ async def open_page(b, rec_dir=None):
     ctx = await b.new_context(**kw)
     if os.environ.get("DV_KEEP"):   # sections allowed to stay sharp, e.g. DV_KEEP='#mekan'
         await ctx.add_init_script("window.DV_KEEP=" + repr(os.environ["DV_KEEP"]) + ";")
+    if os.environ.get("DV_FORMS"):   # keep sections with forms/inputs selectable (e.g. a striking vote section)
+        await ctx.add_init_script("window.DV_FORMS=1;")
     if os.environ.get("DV_SHOW"):   # elements to keep sharp despite the blur rules, e.g. DV_SHOW='#dateBig,.cd'
         await ctx.add_init_script("window.DV_SHOW=" + repr(os.environ["DV_SHOW"]) + ";")
     await ctx.add_init_script(BLUR_JS)
@@ -81,6 +83,10 @@ def find_music():
     for ref in re.findall(r'["\']([^"\']+\.(?:mp3|m4a|ogg))["\']', src.read_text(errors="ignore")):
         f = (src.parent / ref).resolve()
         if f.is_file(): return str(f)
+    m = re.search(r'<audio[^>]*src=["\']data:audio/[a-z0-9.+-]+;base64,([^"\']+)', src.read_text(errors="ignore"))
+    if m:                          # music embedded as a data URI
+        import base64
+        f = out.parent / ("_bgm_" + out.stem + ".mp3"); f.write_bytes(base64.b64decode(m.group(1))); return str(f)
     return ""
 
 async def tap_open(pg, mark=None):
