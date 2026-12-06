@@ -13,8 +13,10 @@ out = pathlib.Path(sys.argv[2]).resolve()
 scan_pages = 8
 keep_pages = int(sys.argv[3]) if len(sys.argv) > 3 else 3   # hero + the most striking sections only
 W, H = 540, 960
-INTRO = 3.0      # seconds of real intro animation kept
-HOLD, FLIP = 1.7, 0.9
+INTRO = float(os.environ.get("DV_INTRO", 3.0))   # seconds of real intro animation kept
+HOLD = float(os.environ.get("DV_HOLD", 1.7))     # seconds each book page stays
+FLIP = float(os.environ.get("DV_FLIP", 0.9))     # seconds of a page turn
+PRE = float(os.environ.get("DV_PRE", 0.1))       # seconds of the closed invitation shown before the tap
 
 BOOK = """<!doctype html><html><head><style>
 html,body{margin:0;height:100%;background:#1b1714;overflow:hidden}
@@ -66,7 +68,7 @@ async def main():
         t0 = time.monotonic()
         pg = await ctx.new_page()
         await pg.goto(src.as_uri(), wait_until="load")
-        await pg.wait_for_timeout(1500)
+        await pg.wait_for_timeout(int(max(1500, PRE * 1000 + 800)))
         t_tap = time.monotonic() - t0
         await pg.mouse.click(W / 2, H / 2)
         await pg.wait_for_timeout(1500)
@@ -135,7 +137,7 @@ async def main():
         await pg2.evaluate("play()")
         await ctx2.close(); await b.close()
     v1 = next((work / "v1").glob("*.webm")); v2 = next((work / "v2").glob("*.webm"))
-    a0 = max(t_tap - 0.1, 0); a_len = 0.1 + 1.5 + INTRO
+    a0 = max(t_tap - PRE, 0); a_len = PRE + 1.5 + INTRO
     vf = "scale=1080:1920:flags=lanczos,fps=30,setsar=1"
     wm = "drawtext=text='@devetify':font='Cormorant Garamond':fontsize=46:fontcolor=white@0.55:shadowcolor=black@0.35:shadowx=2:shadowy=2:x=(w-text_w)/2:y=h-150"
     # the invitation's own music (DV_AUDIO=path, or the <audio> mp3 next to index.html)
