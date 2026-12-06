@@ -74,15 +74,17 @@ async def main():
         await pg.wait_for_timeout(int(INTRO * 1000))
         shots = []
         # capture whole sections so no page is cut in half
-        n_sec = await pg.evaluate("""() => {
+        # DV_SKIP: CSS selector of sections to leave out (e.g. a fully blurred date/venue section)
+        n_sec = await pg.evaluate("""(skip) => {
             const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
                 return r.height > 160 && r.width > 200 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.position !== 'fixed'; };
             const rsvp = e => /rsvp|count|timer|anket|cavab/i.test((e.className||'') + ' ' + (e.id||'')) || e.querySelector('form,input,textarea,select');
             let secs = [...document.querySelectorAll('section')].filter(vis);
             const nonR = secs.filter(e => !rsvp(e)); if (nonR.length >= 2) secs = nonR;
             secs = secs.filter(e => !secs.some(o => o !== e && o.contains(e)));
+            if (skip) secs = secs.filter(e => !e.matches(skip));
             secs.forEach((e, i) => e.dataset.dvSec = i);
-            return secs.length; }""")
+            return secs.length; }""", os.environ.get("DV_SKIP", ""))
         if n_sec >= 2:
             for i in range(min(n_sec, scan_pages)):
                 loc = pg.locator(f'[data-dv-sec="{i}"]')
