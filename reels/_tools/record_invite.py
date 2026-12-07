@@ -15,6 +15,7 @@ n_keep = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 W, H = 540, 960
 INTRO = float(os.environ.get("DV_INTRO", 3.0))   # seconds after the tap for the opening animation
 # DV_SPEED: speed up the page timeline (CSS animations + timers) for invitations with a long intro, e.g. 1.6
+COVER_HOLD = float(os.environ.get("DV_COVER_HOLD", 0))   # with DV_FROM_TAP: seconds the cover stays before the tap
 SPEED = float(os.environ.get("DV_SPEED", 1.0))
 HOLD = float(os.environ.get("DV_HOLD", 1.3))   # pause on each section (short clip = watched to the end, ~8 s total)
 SCROLL_MS = 600      # smooth scroll duration between sections
@@ -103,6 +104,7 @@ def find_music():
 async def tap_open(pg, mark=None):
     # DV_FROM_TAP=1: start the clip right at the first tap so the whole envelope opening is shown
     if mark and os.environ.get("DV_FROM_TAP"): mark()
+    if mark and os.environ.get("DV_FROM_TAP"): await pg.wait_for_timeout(int(COVER_HOLD * 1000))   # let the cover be seen before the tap
     await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(1500)
     if mark and not os.environ.get("DV_FROM_TAP"): mark()                      # clip starts here: no static cover frames at the start
@@ -181,7 +183,7 @@ async def main():
         import phone
         phone.make_frame(work / "frame.png", status_dark=bool(os.environ.get("DV_STATUS") == "dark"))
         phone.make_ring(work / "ring.png")
-        taps = [0.15] if os.environ.get("DV_FROM_TAP") else []
+        taps = [0.15 + COVER_HOLD] if os.environ.get("DV_FROM_TAP") else []
         fg = phone.filter_graph(work, HOOK.split("|") if HOOK else [], HOOK_FONT, taps)
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a0:.2f}", "-t", f"{dur:.2f}", "-i", str(webm),
                "-i", str(work / "frame.png"), "-loop", "1", "-t", f"{dur:.2f}", "-i", str(work / "ring.png")]
