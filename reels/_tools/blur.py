@@ -36,11 +36,11 @@ BLUR_JS = r"""
       if (t && t.length < 160 && hit(t)) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
     });
     // countdown boxes reveal the date indirectly: blur the smallest element holding all its units
-    document.querySelectorAll('div,section,ul,p').forEach(e => {
-      if (e.dataset.dvBlur) return;
+    [...document.querySelectorAll('div,section,ul,p')].reverse().forEach(e => {   // deepest first, so only the countdown itself gets blurred, not its whole card
+      if (e.dataset.dvBlur || e.closest('[data-dv-blur]')) return;
       const t = (e.innerText || '').toLowerCase();
       if (t.length < 90 && /(gün|days?|дн)/.test(t) && /(saat|hours?|час)/.test(t) && /(san|sec|сек|dəq|min|мин)/.test(t)) {
-        if (![...e.children].some(c => c.dataset.dvBlur)) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
+        if (!e.querySelector('[data-dv-blur]')) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
       }
     });
     document.querySelectorAll('[class*="cal" i]:not([class*="cal-" i]), [class*="calendar" i], [id*="calendar" i], [class*="countdown" i], [id*="countdown" i], [class*="timer" i]').forEach(e => { if (!e.dataset.dvBlur && e.offsetHeight < 400) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); } });
