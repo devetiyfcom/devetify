@@ -33,7 +33,7 @@ BLUR_JS = r"""
     document.querySelectorAll('[aria-label],img[alt]').forEach(e => {
       if (e.dataset.dvBlur) return;
       const t = e.getAttribute('aria-label') || e.getAttribute('alt') || '';
-      if (t && t.length < 160 && hit(t)) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
+      if (t && (t.length < 160 || e.tagName === 'IMG') && hit(t)) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
     });
     // countdown boxes reveal the date indirectly: blur the smallest element holding all its units
     [...document.querySelectorAll('div,section,ul,p')].reverse().forEach(e => {   // deepest first, so only the countdown itself gets blurred, not its whole card
