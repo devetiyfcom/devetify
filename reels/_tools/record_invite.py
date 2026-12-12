@@ -105,10 +105,14 @@ async def tap_open(pg, mark=None):
     # DV_FROM_TAP=1: start the clip right at the first tap so the whole envelope opening is shown
     if mark and os.environ.get("DV_FROM_TAP"): mark()
     if mark and os.environ.get("DV_FROM_TAP"): await pg.wait_for_timeout(int(COVER_HOLD * 1000))   # let the cover be seen before the tap
-    await pg.mouse.click(W / 2, H / 2)
-    await pg.wait_for_timeout(1500)
-    if mark and not os.environ.get("DV_FROM_TAP"): mark()                      # clip starts here: no static cover frames at the start
-    await pg.mouse.click(W / 2, H / 2)
+    if os.environ.get("DV_TAP_SEL"):   # intro opens only from a specific element (e.g. a wax seal), one tap
+        await pg.click(os.environ["DV_TAP_SEL"], force=True)
+        if mark and not os.environ.get("DV_FROM_TAP"): mark()
+    else:
+        await pg.mouse.click(W / 2, H / 2)
+        await pg.wait_for_timeout(1500)
+        if mark and not os.environ.get("DV_FROM_TAP"): mark()                      # clip starts here: no static cover frames at the start
+        await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(int(INTRO * 1000))
 
 async def main():
