@@ -37,6 +37,13 @@ BLUR_JS = r"""
       const t = e.getAttribute('aria-label') || e.getAttribute('alt') || '';
       if (t && (t.length < 160 || e.tagName === 'IMG') && (e.tagName === 'IMG' ? hitImg(t) : hit(t))) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
     });
+    // month calendars (a grid of day numbers 1..31, the wedding day highlighted) reveal the date: blur the whole grid
+    [...document.querySelectorAll('div,table,tbody,ul,ol,section')].reverse().forEach(e => {
+      if (e.dataset.dvBlur || e.closest('[data-dv-blur]')) return;
+      const leaves = [...e.querySelectorAll('*')].filter(c => !c.children.length && !c.closest('[data-dv-blur]') && (c.textContent || '').trim());
+      const nums = leaves.filter(c => /^\s*([1-9]|[12]\d|3[01])\s*$/.test(c.textContent));
+      if (nums.length >= 20 && nums.length >= 0.6 * leaves.length) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
+    });
     // countdown boxes reveal the date indirectly: blur the smallest element holding all its units
     [...document.querySelectorAll('div,section,ul,p')].reverse().forEach(e => {   // deepest first, so only the countdown itself gets blurred, not its whole card
       if (e.dataset.dvBlur || e.closest('[data-dv-blur]')) return;
