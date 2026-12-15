@@ -10,6 +10,8 @@ BLUR_JS = r"""
   pats.push(new RegExp('^' + M + '$', 'i'),
     /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|bazar ertəsi|çərşənbə axşamı|çərşənbə|cümə axşamı|cümə|şənbə|bazar|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)$/i);
   const hit = t => pats.some(p => p.test(t));
+  // long descriptive alt text of an illustration (e.g. "...arxada Bakının axşam panoraması"): a city or a "manqal" mention alone is no venue
+  const hitImg = t => t.length < 80 ? hit(t) : hit(t.replace(/(bakı|baku|sumqayıt|gəncə|баку|manqal)\S*/gi, ''));
   function scan() {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let n;
@@ -33,7 +35,7 @@ BLUR_JS = r"""
     document.querySelectorAll('[aria-label],img[alt]').forEach(e => {
       if (e.dataset.dvBlur) return;
       const t = e.getAttribute('aria-label') || e.getAttribute('alt') || '';
-      if (t && (t.length < 160 || e.tagName === 'IMG') && hit(t)) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
+      if (t && (t.length < 160 || e.tagName === 'IMG') && (e.tagName === 'IMG' ? hitImg(t) : hit(t))) { e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important'); }
     });
     // countdown boxes reveal the date indirectly: blur the smallest element holding all its units
     [...document.querySelectorAll('div,section,ul,p')].reverse().forEach(e => {   // deepest first, so only the countdown itself gets blurred, not its whole card
