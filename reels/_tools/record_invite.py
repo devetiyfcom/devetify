@@ -34,7 +34,7 @@ FIND_SECTIONS = """() => {
   const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
     return r.height > 160 && r.width > 200 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.position !== 'fixed'; };
   const rsvp = e => /rsvp|count|timer|anket|cavab/i.test((e.className||'') + ' ' + (e.id||'')) || e.querySelector('form,input,textarea,select');
-  let secs = [...document.querySelectorAll('section')].filter(vis);
+  let secs = [...document.querySelectorAll(window.DV_SEC_SEL || 'section')].filter(vis);
   secs = secs.filter(e => !secs.some(o => o !== e && o.contains(e)));
   const nonR = secs.filter(e => !rsvp(e)); if (nonR.length >= 2 && !window.DV_FORMS) secs = nonR;
   secs.forEach((e, i) => e.dataset.dvSec = i);
@@ -72,6 +72,11 @@ async def open_page(b, rec_dir=None):
             " N.now = () => D.now() + off; N.parse = D.parse; N.UTC = D.UTC; N.prototype = D.prototype; window.Date = N; })();")
     if os.environ.get("DV_FORMS"):   # keep sections with forms/inputs selectable (e.g. a striking vote section)
         await ctx.add_init_script("window.DV_FORMS=1;")
+    if os.environ.get("DV_SEC_SEL"):  # what counts as a section when the page uses e.g. <div class="page">
+        await ctx.add_init_script("window.DV_SEC_SEL=" + repr(os.environ["DV_SEC_SEL"]) + ";")
+    if os.environ.get("DV_TIMERS") and SPEED != 1.0:   # with DV_SPEED: also speed up the page's setTimeout-driven steps
+        await ctx.add_init_script("(() => { const k = " + str(SPEED) + ", st = window.setTimeout;"
+            " window.setTimeout = (f, ms, ...a) => st(f, (ms || 0) / k, ...a); })();")
     if os.environ.get("DV_SHOW"):   # elements to keep sharp despite the blur rules, e.g. DV_SHOW='#dateBig,.cd'
         await ctx.add_init_script("window.DV_SHOW=" + repr(os.environ["DV_SHOW"]) + ";")
     await ctx.add_init_script(BLUR_JS)
@@ -113,6 +118,8 @@ async def tap_open(pg, mark=None):
         await pg.wait_for_timeout(1500)
         if mark and not os.environ.get("DV_FROM_TAP"): mark()                      # clip starts here: no static cover frames at the start
         await pg.mouse.click(W / 2, H / 2)
+    for d in [x for x in os.environ.get("DV_TAPS", "").split(",") if x.strip()]:   # extra taps for multi-step intros (ms to wait before each)
+        await pg.wait_for_timeout(int(d)); await pg.mouse.click(W / 2, H / 2)
     await pg.wait_for_timeout(int(INTRO * 1000))
 
 async def main():
