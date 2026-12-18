@@ -153,6 +153,7 @@ async def main():
             f = (src.parent / ref).resolve()
             if f.is_file(): music = str(f); break
     if music == "none": music = ""
+    AST = float(os.environ.get("DV_AUDIO_START", 0))   # seconds into the track (e.g. the invitation's own START offset)
     # DV_HOOK: on-screen hook text for the first ~2.5 s ("|" = new line), same look as record_invite.py
     hook = os.environ.get("DV_HOOK", "")
     hfont = next((f for f in ["/usr/share/fonts/opentype/inter/Inter-Bold.otf",
@@ -170,7 +171,7 @@ async def main():
                     "-ss", f"{t_play:.2f}", "-t", f"{len(shots)*HOLD + (len(shots)-1)*FLIP - 0.3:.2f}", "-i", str(v2),
                     *(["-i", music] if music else []),
                     "-filter_complex", f"[0:v]{vf}[a];[1:v]{vf}[b];[a][b]concat=n=2:v=1[c];[c]{wm}[v]"
-                    + (f";[2:a]atrim=0:{total:.2f},afade=t=in:d=0.3,afade=t=out:st={total-1.2:.2f}:d=1.2[au]" if music else ""),
+                    + (f";[2:a]atrim={AST:.2f}:{AST+total:.2f},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5,afade=t=in:d=0.3,afade=t=out:st={total-1.2:.2f}:d=1.2[au]" if music else ""),
                     "-map", "[v]", *(["-map", "[au]", "-c:a", "aac", "-b:a", "160k"] if music else ["-an"]),
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                     "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
