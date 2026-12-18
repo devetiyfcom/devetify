@@ -70,9 +70,14 @@ async def main():
         await pg.goto(src.as_uri(), wait_until="load")
         await pg.wait_for_timeout(int(max(1500, PRE * 1000 + 800)))
         t_tap = time.monotonic() - t0
-        await pg.mouse.click(W / 2, H / 2)
-        await pg.wait_for_timeout(1500)
-        await pg.mouse.click(W / 2, H / 2)
+        tap = os.environ.get("DV_TAP")   # CSS selector of the tap-to-open element (default: screen centre)
+        if tap:
+            await pg.locator(tap).first.click()
+            await pg.wait_for_timeout(1500)
+        else:
+            await pg.mouse.click(W / 2, H / 2)
+            await pg.wait_for_timeout(1500)
+            await pg.mouse.click(W / 2, H / 2)
         await pg.wait_for_timeout(int(INTRO * 1000))
         shots = []
         # capture whole sections so no page is cut in half

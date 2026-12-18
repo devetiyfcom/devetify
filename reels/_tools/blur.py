@@ -4,8 +4,8 @@ BLUR_JS = r"""
   const pats = [
     /\d{1,2}\s*[.\/·|-]\s*\d{1,2}\s*[.\/·|-]\s*\d{2,4}/,
     new RegExp('\\d{1,2}\\s*' + M, 'i'), new RegExp(M + '\\s*\\d{1,4}', 'i'),
-    /\b20\d\d\b/, /\b\d{1,2}[:.]\d{2}\b/,
-    /(saray|palace|palas|hall|restoran|restaurant|şadlıq|sadliq|zalı|\bzal\b|plaza|bakı|baku|sumqayıt|gəncə|küç|prospekt|prosp\.|ünvan|events|gallery|steak|manqal|meridian|hotel|otel|park\b|ресторан|зал|дворец|ул\.|баку|адрес|venue|address|street)/i
+    /\b(19|20)\d\d\b/, /\b\d{1,2}[:.]\d{2}\b/,
+    /(saray|palace|məktəb|şəhər|school|palas|hall|restoran|restaurant|şadlıq|sadliq|zalı|\bzal\b|plaza|bakı|baku|sumqayıt|gəncə|küç|prospekt|prosp\.|ünvan|events|gallery|steak|manqal|meridian|hotel|otel|park\b|ресторан|зал|дворец|ул\.|баку|адрес|venue|address|street)/i
   ];
   pats.push(new RegExp('^' + M + '$', 'i'),
     /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|bazar ertəsi|çərşənbə axşamı|çərşənbə|cümə axşamı|cümə|şənbə|bazar|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)$/i);
@@ -27,7 +27,7 @@ BLUR_JS = r"""
     document.querySelectorAll('[class]').forEach(e => {
       if (e.dataset.dvBlur || e === document.body) return;
       const c = (typeof e.className === 'string' ? e.className : '');
-      if (/(^|[\s_-])(date|dateline|dt|day|month|year|weekday|time|venue|place|address|adres|unvan|location|hall)([\s_-]|$)/i.test(c) && (e.innerText || '').trim().length < 80 && (e.innerText || '').trim()) {
+      if (/(^|[\s_-])(date|dateline|dt|day|month|year|weekday|time|venue|place|address|adres|unvan|location|hall|school)([\s_-]|$)/i.test(c) && (e.innerText || '').trim().length < 80 && (e.innerText || '').trim()) {
         e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important');
       }
     });
