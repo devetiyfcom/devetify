@@ -27,7 +27,7 @@ BLUR_JS = r"""
     document.querySelectorAll('[class]').forEach(e => {
       if (e.dataset.dvBlur || e === document.body) return;
       const c = (typeof e.className === 'string' ? e.className : '');
-      if (/(^|[\s_-])(date|dateline|dt|day|month|year|weekday|time|venue|place|address|adres|unvan|location|hall|school)([\s_-]|$)/i.test(c) && (e.innerText || '').trim().length < 80 && (e.innerText || '').trim()) {
+      if (/(^|[\s_-])(date|dateline|dt|day|month|year|weekday|time|venue|place|address|adres|unvan|location|hall|school|when)([\s_-]|$)/i.test(c) && (e.innerText || '').trim().length < 80 && (e.innerText || '').trim()) {
         e.dataset.dvBlur = 1; e.style.setProperty('filter','blur(9px)','important');
       }
     });

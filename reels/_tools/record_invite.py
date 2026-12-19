@@ -17,7 +17,8 @@ INTRO = float(os.environ.get("DV_INTRO", 3.0))   # seconds after the tap for the
 # DV_SPEED: speed up the page timeline (CSS animations + timers) for invitations with a long intro, e.g. 1.6
 COVER_HOLD = float(os.environ.get("DV_COVER_HOLD", 0))   # with DV_FROM_TAP: seconds the cover stays before the tap
 SPEED = float(os.environ.get("DV_SPEED", 1.0))
-HOLD = float(os.environ.get("DV_HOLD", 1.3))   # pause on each section (short clip = watched to the end, ~8 s total)
+HOLD = float(os.environ.get("DV_HOLD", 1.3))
+AST = float(os.environ.get("DV_AUDIO_START", 0))   # seconds into the music track   # pause on each section (short clip = watched to the end, ~8 s total)
 SCROLL_MS = 600      # smooth scroll duration between sections
 # DV_HOOK: text shown on top for the first ~2.5 s so the first second already says what this is
 # ("|" = new line). Default is a generic hook; put the couple's names in it when possible.
@@ -132,6 +133,7 @@ async def main():
         pg = await new_page(ctx)
         await pg.goto(src.as_uri(), wait_until="load"); await pg.wait_for_timeout(1200)
         await tap_open(pg)
+        if 0 in ACTS: await pg.evaluate(ACTS[0]); await pg.wait_for_timeout(2500)
         n = await pg.evaluate(FIND_SECTIONS)
         chosen = []
         if n >= 2:
@@ -160,7 +162,11 @@ async def main():
         if chosen:
             for k, i in enumerate(chosen):
                 if k == 0 and i == 0:            # hero is already on screen after the intro
-                    await pg.wait_for_timeout(int(float(os.environ.get("DV_HERO_HOLD", HOLD)) * 1000)); continue
+                    await pg.wait_for_timeout(int(float(os.environ.get("DV_HERO_HOLD", HOLD)) * 1000))
+                    if 0 in ACTS:                # DV_ACT 0=>...: tap something on the hero (e.g. a button that reveals the rest)
+                        await pg.evaluate(ACTS[0]); await pg.wait_for_timeout(int(float(os.environ.get("DV_ACT0_WAIT", 2.0)) * 1000))
+                        await pg.evaluate(FIND_SECTIONS)
+                    continue
                 ts = time.monotonic() - t0
                 await pg.evaluate(SCROLL_TO, [i, SCROLL_MS, H])
                 if i in ACTS:                    # DV_ACT: interact with this section like a guest would
@@ -200,14 +206,14 @@ async def main():
                "-i", str(work / "frame.png"), "-loop", "1", "-t", f"{dur:.2f}", "-i", str(work / "ring.png")]
         if music: cmd += ["-i", music]
         cmd += ["-filter_complex", fg, "-map", "[vout]"]
-        cmd += (["-map", "3:a", "-af", f"atrim=0:{dur:.2f},afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
+        cmd += (["-map", "3:a", "-af", f"atrim={AST:.2f}:{AST+dur:.2f},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5,afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
                  "-c:a", "aac", "-b:a", "160k", "-shortest"] if music else ["-an"])
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", str(out)]
         subprocess.run(cmd, check=True)
         shutil.rmtree(work, ignore_errors=True)
         print(f"duration={dur:.1f}s sections={chosen} phone=1")
         return
-    au = (["-i", music, "-map", "0:v", "-map", "1:a", "-af", f"atrim=0:{dur:.2f},afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
+    au = (["-i", music, "-map", "0:v", "-map", "1:a", "-af", f"atrim={AST:.2f}:{AST+dur:.2f},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5,afade=t=in:d=0.3,afade=t=out:st={dur-1.2:.2f}:d=1.2",
            "-c:a", "aac", "-b:a", "160k", "-shortest"] if music else ["-an"])
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a0:.2f}", "-t", f"{dur:.2f}", "-i", str(webm), *au[:2],
                     "-vf", f"scale=1080:1920:flags=lanczos,fps=30,setsar=1,{wm}", *au[2:], "-c:v", "libx264", "-preset", "veryfast",
