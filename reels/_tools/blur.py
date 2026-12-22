@@ -5,7 +5,7 @@ BLUR_JS = r"""
     /\d{1,2}\s*[.\/·|-]\s*\d{1,2}\s*[.\/·|-]\s*\d{2,4}/,
     new RegExp('\\d{1,2}\\s*' + M, 'i'), new RegExp(M + '\\s*\\d{1,4}', 'i'),
     /\b(19|20)\d\d\b/, /\b\d{1,2}[:.]\d{2}\b/,
-    /(saray|palace|məktəb|şəhər|school|palas|hall|restoran|restaurant|şadlıq|sadliq|zalı|\bzal\b|plaza|bakı|baku|sumqayıt|gəncə|küç|prospekt|prosp\.|ünvan|events|gallery|steak|manqal|meridian|hotel|otel|park\b|ресторан|зал|дворец|ул\.|баку|адрес|venue|address|street)/i
+    /(saray|palace|məktəb|şəhər|school|palas|hall|restoran|restaurant|şadlıq|sadliq|zalı|\bzal\b|plaza|bakı|baku|sumqayıt|gəncə|küç|prospekt|prosp\.|ünvan|events|gallery|steak|manqal|meridian|hotel|otel|kafe|cafe|café|park\b|ресторан|зал|дворец|ул\.|баку|адрес|venue|address|street)/i
   ];
   pats.push(new RegExp('^' + M + '$', 'i'),
     /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|bazar ertəsi|çərşənbə axşamı|çərşənbə|cümə axşamı|cümə|şənbə|bazar|понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)$/i);
